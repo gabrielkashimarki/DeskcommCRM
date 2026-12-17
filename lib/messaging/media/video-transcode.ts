@@ -18,7 +18,7 @@
  *
  * Mesma razão da nota de voz (`voice-transcode.ts`): converter uma vez, ao
  * guardar, faz todo canal receber um arquivo válido e o reenvio não repetir o
- * trabalho. Falha devolve o original — o canal que converte sozinho (WAHA com
+ * trabalho. Falha devolve o original — o canal que converte sozinho (o que pede
  * `convert: true`) continua funcionando como sempre.
  */
 import { spawn } from "node:child_process";
