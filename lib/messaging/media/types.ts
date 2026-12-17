@@ -37,6 +37,7 @@ const MIME_EXT: Record<string, string> = {
   "video/mp4": "mp4",
   "application/mp4": "mp4", // WAHA/NOWEB anuncia vídeo do WhatsApp com esse mime
   "video/3gpp": "3gp",
+  "video/quicktime": "mov",
   "audio/ogg": "ogg",
   "audio/mpeg": "mp3",
   "audio/mp4": "m4a",

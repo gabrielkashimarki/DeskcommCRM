@@ -15,6 +15,7 @@ import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
+import { transcodificarVideo } from "@/lib/messaging/media/video-transcode";
 import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -110,8 +111,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // repetir o trabalho. Falha devolve o original: o canal que converte sozinho
   // continua funcionando como sempre.
   const audio = await transcodificarNotaDeVoz({ buffer: bruto, mime, notaDeVoz });
-  const mimeFinal = audio.mime;
-  const buffer = audio.buffer;
+
+  // Vídeo da galeria do iPhone sobe em .MOV/HEVC, e o canal oficial recusa com
+  // "Only MP4 files are accepted" — e recusa até MP4 que não seja H.264/AAC.
+  // Mesma lógica da nota de voz: converte ao guardar; falha devolve o original.
+  const convertido =
+    verdict.kind === "video" ? await transcodificarVideo({ buffer: audio.buffer, mime: audio.mime }) : audio;
+  const mimeFinal = convertido.mime;
+  const buffer = convertido.buffer;
 
   const storagePath = `${activeOrg.orgId}/${conversationId}/out-${randomUUID()}.${extFromMime(mimeFinal)}`;
   const admin = createAdminClient();
@@ -131,7 +138,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       // para mandar ao WhatsApp — e o cliente recebia `out-3f9a2b.pdf`. Lido do
       // `File`, que é a última ponta que ainda o conhece, e passado pela mesma
       // guarda da ingestão (`nomeDeArquivoLimpo`: sem invisíveis, com teto).
-      media_filename: nomeDeArquivoLimpo(file.name),
+      // Vídeo convertido leva a extensão nova: `IMG_1234.MOV` vira `IMG_1234.mp4`.
+      media_filename:
+        verdict.kind === "video" && convertido.convertido
+          ? nomeDeArquivoLimpo(file.name.replace(/\.[A-Za-z0-9]{1,10}$/, "") + ".mp4")
+          : nomeDeArquivoLimpo(file.name),
       // O mime e o tamanho do arquivo QUE FOI GUARDADO, não os que chegaram.
       // Devolver o original seria mandar o canal buscar um `webm` que já não
       // existe — o mesmo defeito, um passo adiante.
